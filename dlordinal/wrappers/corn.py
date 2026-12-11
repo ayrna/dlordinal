@@ -1,5 +1,6 @@
 import numpy as np
 import torch
+from sklearn.metrics import accuracy_score
 
 
 class CORNClassifierWrapper:
@@ -86,6 +87,29 @@ class CORNClassifierWrapper:
         cum_probas = self._cumulative_probas(X)
         predicted_labels = torch.sum(cum_probas > self.threshold, dim=1)
         return predicted_labels.cpu().numpy().astype(np.int64)
+
+    def score(self, X, y, sample_weight=None):
+        """
+        Returns the accuracy of :meth:`predict` on the given data and labels.
+
+        The wrapped classifier would score with its own ``predict``, which is not
+        the CORN rule, so the score is computed here.
+
+        Parameters
+        ----------
+        X : array-like or torch.Tensor
+            The input data.
+        y : array-like of shape (N,)
+            True class labels.
+        sample_weight : array-like of shape (N,), default=None
+            Sample weights.
+
+        Returns
+        -------
+        float
+            Mean accuracy of ``self.predict(X)`` with respect to ``y``.
+        """
+        return accuracy_score(y, self.predict(X), sample_weight=sample_weight)
 
     def predict_proba(self, X):
         """

@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 import torch
+from sklearn.metrics import accuracy_score
 
 # Assuming CORNClassifierWrapper is available
 from dlordinal.wrappers import CORNClassifierWrapper
@@ -333,3 +334,53 @@ def test_call_method_exists():
 
     # Test that the wrapper instance is callable
     assert callable(wrapper)
+
+
+# --- `score` Tests ---
+def test_score_uses_wrapper_predict_not_wrapped_classifier_score(torch_device):
+    """score must be the accuracy of the CORN predict, not the forwarded score."""
+    logits = torch.tensor(
+        [[10.0, 10.0, 10.0], [10.0, -10.0, -10.0], [-10.0, -10.0, -10.0]]
+    )
+
+    class ScoringClassifier(MockClassifier):
+        def score(self, X, y):
+            return -1.0
+
+    wrapper = CORNClassifierWrapper(ScoringClassifier(logits, torch_device))
+    y = np.array([3, 1, 2])
+
+    # CORN predictions are [3, 1, 0]
+    assert wrapper.score(None, y) == accuracy_score(y, wrapper.predict(None))
+    assert wrapper.score(None, y) == pytest.approx(2 / 3)
+    sample_weight = np.array([1.0, 1.0, 2.0])
+    assert wrapper.score(None, y, sample_weight=sample_weight) == pytest.approx(
+        accuracy_score(y, wrapper.predict(None), sample_weight=sample_weight)
+    )
+
+
+def test_score_with_skorch_net_matches_predict_accuracy():
+    skorch = pytest.importorskip("skorch")
+
+    from dlordinal.losses import CORNLoss
+
+    torch.manual_seed(0)
+    rng = np.random.default_rng(0)
+    num_classes = 4
+    X = rng.normal(size=(200, 3)).astype(np.float32)
+    latent = X @ np.array([1.5, -1.0, 0.5]) + rng.normal(scale=0.3, size=200)
+    y = np.digitize(latent, np.quantile(latent, [0.25, 0.5, 0.75])).astype(np.int64)
+    net = skorch.NeuralNetClassifier(
+        torch.nn.Sequential(
+            torch.nn.Linear(3, 8), torch.nn.ReLU(), torch.nn.Linear(8, num_classes - 1)
+        ),
+        criterion=CORNLoss(num_classes=num_classes),
+        max_epochs=30,
+        lr=0.1,
+        train_split=None,
+        verbose=0,
+    )
+    net.fit(X, y)
+    wrapper = CORNClassifierWrapper(net)
+
+    assert wrapper.score(X, y) == accuracy_score(y, wrapper.predict(X))
