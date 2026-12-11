@@ -61,12 +61,14 @@ class BinomialLayer(torch.nn.Module):
 
         num_classes = self.num_classes
 
-        p = torch.sigmoid(self.p_layer(input)).squeeze(-1)
+        logit = self.p_layer(input).squeeze(-1)
         k = torch.arange(num_classes, device=input.device, dtype=input.dtype)
 
+        # Parametrise by the logit of p: torch clamps ``probs`` to [eps, 1 - eps],
+        # which zeroes the gradient once sigmoid(logit) rounds to 0 or 1.
         # validate_args=False: the support check of k needs a host-device sync
         binom = Binomial(
-            total_count=num_classes - 1, probs=p[:, None], validate_args=False
+            total_count=num_classes - 1, logits=logit[:, None], validate_args=False
         )
         probs = torch.exp(binom.log_prob(k))
 
