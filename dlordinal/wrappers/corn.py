@@ -1,4 +1,5 @@
 import torch
+from sklearn.metrics import accuracy_score
 
 
 class CORNClassifierWrapper:
@@ -57,6 +58,25 @@ class CORNClassifierWrapper:
         which expects to call the module directly to get logits.
         """
         return self.classifier(*args, **kwargs)
+
+    def score(self, X, y, sample_weight=None):
+        """Return the mean accuracy of the ordinal class predictions.
+
+        Parameters
+        ----------
+        X : array-like or torch.Tensor
+            The input data to make predictions on.
+        y : array-like of shape (n_samples,)
+            True ordinal class labels.
+        sample_weight : array-like of shape (n_samples,), optional
+            Weights for individual samples.
+
+        Returns
+        -------
+        float
+            Mean accuracy on ``X`` for the given labels.
+        """
+        return accuracy_score(y, self.predict(X), sample_weight=sample_weight)
 
     def predict(self, X):
         """
