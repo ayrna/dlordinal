@@ -3,6 +3,7 @@ import os
 from math import sqrt
 
 import numpy as np
+import pandas as pd
 import pytest
 import torch
 from sklearn.metrics import recall_score
@@ -245,9 +246,45 @@ def test_write_metrics_dict_to_file():
     write_metrics_dict_to_file(metrics, path_str)
     with open(path_str, "r") as f:
         lines = f.read().splitlines()
-        assert lines[0] == "acc,gmsec,"
-        assert lines[1] == "0.5,0.25,"
+        assert lines[0] == "acc,gmsec"
+        assert lines[1] == "0.5,0.25"
     os.remove(path_str)
+
+
+def test_write_metrics_dict_to_file_read_back(tmp_path):
+    path = tmp_path / "results.txt"
+    write_metrics_dict_to_file({"acc": 0.5, "gmsec": 0.25}, str(path))
+    write_metrics_dict_to_file({"acc": 0.75, "gmsec": 0.125}, str(path))
+    df = pd.read_csv(path)
+    assert list(df.columns) == ["acc", "gmsec"]
+    assert df.shape == (2, 2)
+    assert df["acc"].tolist() == [0.5, 0.75]
+    assert df["gmsec"].tolist() == [0.25, 0.125]
+
+
+def test_write_metrics_dict_to_file_filter(tmp_path):
+    path = tmp_path / "results.txt"
+    metrics = {"acc": 0.5, "gmsec": 0.25}
+    only_acc = lambda name, value: name == "acc"  # noqa: E731
+    write_metrics_dict_to_file(metrics, str(path), filter_fn=only_acc)
+    write_metrics_dict_to_file(metrics, str(path), filter_fn=only_acc)
+    df = pd.read_csv(path)
+    assert list(df.columns) == ["acc"]
+    assert df["acc"].tolist() == [0.5, 0.5]
+
+
+def test_write_metrics_dict_to_file_different_keys(tmp_path):
+    path = tmp_path / "results.txt"
+    write_metrics_dict_to_file({"acc": 0.5, "gmsec": 0.25}, str(path))
+    with pytest.raises(ValueError, match="header"):
+        write_metrics_dict_to_file(
+            {"acc": 0.5, "gmsec": 0.25},
+            str(path),
+            filter_fn=lambda name, value: name == "gmsec",
+        )
+    with pytest.raises(ValueError, match="header"):
+        write_metrics_dict_to_file({"gmsec": 0.25, "acc": 0.5}, str(path))
+    assert path.read_text().splitlines() == ["acc,gmsec", "0.5,0.25"]
 
 
 def test_write_array_to_file():
