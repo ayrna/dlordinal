@@ -83,15 +83,17 @@ def _to_label_array(y: ArrayLike) -> np.ndarray:
     Returns
     -------
     np.ndarray
-        Array of labels of shape (N,).
+        Array of labels of shape (N,). Unsigned integer labels are returned as
+        ``int64`` so that differences between labels do not wrap around.
     """
     y = _to_numpy(y)
     if y.ndim > 2:
         raise ValueError("A label input must have at most two dimensions.")
     if y.ndim == 2:
-        if y.shape[1] == 1:
-            return y[:, 0]
-        return np.argmax(y, axis=1)
+        y = y[:, 0] if y.shape[1] == 1 else np.argmax(y, axis=1)
+    if np.issubdtype(y.dtype, np.unsignedinteger):
+        # Differences of unsigned labels wrap around, e.g. uint8 0 - 1 = 255
+        y = y.astype(np.int64)
     return y
 
 

@@ -362,3 +362,29 @@ def test_metrics_reject_higher_rank_inputs():
         ranked_probability_score(y_true[:, None, None], y_proba)
     with pytest.raises(ValueError, match="two-dimensional array"):
         ranked_probability_score(y_true, y_proba[:, :, None])
+
+
+_DTYPE_Y_TRUE = [0, 1, 2, 3, 0, 1, 2, 3]
+_DTYPE_Y_PRED = [0, 1, 2, 3, 1, 2, 3, 2]
+
+
+@pytest.mark.parametrize(
+    "metric", [accuracy_off1, amae, mmae, minimum_sensitivity, gmsec, mes, gmes]
+)
+def test_metrics_label_dtype_independent(metric):
+    expected = metric(np.array(_DTYPE_Y_TRUE), np.array(_DTYPE_Y_PRED))
+    for dtype in [np.uint8, np.uint16, np.uint32, np.int32, np.int64, np.float64]:
+        y_true = np.array(_DTYPE_Y_TRUE, dtype=dtype)
+        y_pred = np.array(_DTYPE_Y_PRED, dtype=dtype)
+        assert metric(y_true, y_pred) == pytest.approx(expected), dtype
+    for dtype in [torch.uint8, torch.int32, torch.int64, torch.float32]:
+        y_true = torch.tensor(_DTYPE_Y_TRUE, dtype=dtype)
+        y_pred = torch.tensor(_DTYPE_Y_PRED, dtype=dtype)
+        assert metric(y_true, y_pred) == pytest.approx(expected), dtype
+
+
+def test_amae_unsigned_labels_do_not_wrap_around():
+    y_true = np.array(_DTYPE_Y_TRUE, dtype=np.uint8)
+    y_pred = np.array(_DTYPE_Y_PRED, dtype=np.uint8)
+    assert amae(y_true, y_pred) == pytest.approx(0.5)
+    assert amae(y_true[:, None], y_pred[:, None]) == pytest.approx(0.5)
