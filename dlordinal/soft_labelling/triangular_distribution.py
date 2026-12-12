@@ -2,7 +2,7 @@ import math
 
 import numpy as np
 
-from .utils import get_intervals, triangular_cdf
+from .utils import check_num_classes, get_intervals, triangular_cdf
 
 
 def get_triangular_soft_labels(J: int, alpha2: float = 0.01, verbose: int = 0):
@@ -96,8 +96,7 @@ def get_triangular_soft_labels(J: int, alpha2: float = 0.01, verbose: int = 0):
            [0.        , 0.        , 0.        , 0.00505524, 0.99494475]])
     """
 
-    if J < 2 or not isinstance(J, int):
-        raise ValueError(f"{J=} must be a positive integer greater than 1")
+    J = check_num_classes(J)
 
     if alpha2 < 0 or alpha2 > 1:
         raise ValueError(f"{alpha2=} must be a float between 0 and 1")

@@ -3,7 +3,7 @@ from typing import Dict, List, Union
 import numpy as np
 from scipy.special import gamma, hyp2f1
 
-from .utils import get_intervals
+from .utils import check_num_classes, get_intervals
 
 
 def _beta_func(a, b):  # pragma: no cover
@@ -101,8 +101,7 @@ def _get_beta_soft_label(J, p, q, a=1.0):  # pragma: no cover
       0.10132756401484902, 0.8926258084053067]
     """
 
-    if J < 2 or not isinstance(J, int):
-        raise ValueError(f"{J=} must be a positive integer greater than 1")
+    J = check_num_classes(J)
 
     if p <= 0:
         raise ValueError(f"{p=} must be positive")
@@ -396,8 +395,7 @@ def get_beta_soft_labels(J: int, params_set: Union[str, Dict[int, List]] = "stan
     0.8322278330066332]]
     """
 
-    if J <= 0:
-        raise ValueError(f"{J=} must be a positive integer")
+    J = check_num_classes(J)
 
     if isinstance(params_set, str):
         if params_set in _beta_params_sets:

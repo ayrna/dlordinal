@@ -2,6 +2,8 @@ import numpy as np
 from scipy.special import softmax
 from scipy.stats import poisson
 
+from .utils import check_num_classes
+
 
 def get_poisson_soft_labels(J):
     """Get soft labels using poisson distributions for ``J`` classes or splits using the
@@ -46,8 +48,7 @@ def get_poisson_soft_labels(J):
 
     """
 
-    if J < 2 or not isinstance(J, int):
-        raise ValueError(f"{J=} must be a positive integer greater than 1")
+    J = check_num_classes(J)
 
     probs = []
 

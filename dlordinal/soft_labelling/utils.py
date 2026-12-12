@@ -1,4 +1,24 @@
+import numbers
+
 import numpy as np
+
+
+def check_num_classes(J):
+    """Validate the number of classes and return it as a Python ``int``.
+
+    Parameters
+    ----------
+    J : int
+        Number of classes. Integer types of NumPy are accepted, ``bool`` is not.
+
+    Raises
+    ------
+    ValueError
+        If ``J`` is not an integer greater than 1.
+    """
+    if isinstance(J, bool) or not isinstance(J, numbers.Integral) or J < 2:
+        raise ValueError(f"{J=} must be a positive integer greater than 1")
+    return int(J)
 
 
 def get_intervals(n):

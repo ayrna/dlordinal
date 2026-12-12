@@ -1,7 +1,9 @@
+import numpy as np
 import pytest
 import torch
+from torch.nn import CrossEntropyLoss
 
-from dlordinal.losses import GeometricCrossEntropyLoss
+from dlordinal.losses import GeometricCrossEntropyLoss, GeometricLoss
 
 # TODO: remove in 3.0.0
 pytestmark = pytest.mark.filterwarnings("ignore::DeprecationWarning")
@@ -66,3 +68,10 @@ def test_geometric_loss_relative(device):
     assert isinstance(output, torch.Tensor)
 
     assert output3.item() > output2.item() > output.item()
+
+
+@pytest.mark.parametrize("num_classes", [np.int64(5), np.int32(5)])
+def test_geometric_loss_numpy_num_classes(num_classes):
+    loss = GeometricLoss(base_loss=CrossEntropyLoss(), num_classes=num_classes)
+    expected = GeometricLoss(base_loss=CrossEntropyLoss(), num_classes=5)
+    assert torch.equal(loss.cls_probs, expected.cls_probs)
