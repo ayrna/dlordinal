@@ -321,3 +321,44 @@ def test_sensitivity_metrics_accept_probabilities(metric):
     y_true = np.array([0, 1, 2])
     y_proba = np.array([[0.8, 0.1, 0.1], [0.1, 0.8, 0.1], [0.1, 0.1, 0.8]])
     run_metric_test(metric, y_true, y_proba, 1.0)
+
+
+@pytest.mark.parametrize(
+    "metric", [accuracy_off1, amae, mmae, minimum_sensitivity, gmsec, mes, gmes]
+)
+def test_metrics_accept_label_columns(metric):
+    y_true = np.array([0, 1, 2, 3, 0, 1, 2, 3])
+    y_pred = np.array([0, 1, 2, 3, 0, 2, 3, 3])
+    expected = metric(y_true, y_pred)
+
+    run_metric_test(metric, y_true[:, None], y_pred, expected)
+    run_metric_test(metric, y_true, y_pred[:, None], expected)
+    run_metric_test(metric, y_true[:, None], y_pred[:, None], expected)
+
+
+def test_ranked_probability_score_accepts_label_columns():
+    y_true = np.array([[0], [0], [3], [2]])
+    y_proba = np.array(
+        [
+            [0.2, 0.4, 0.2, 0.2],
+            [0.7, 0.1, 0.1, 0.1],
+            [0.5, 0.05, 0.1, 0.35],
+            [0.1, 0.05, 0.65, 0.2],
+        ]
+    )
+    run_metric_test(ranked_probability_score, y_true, y_proba, 0.506875)
+    run_metric_test(ranked_probability_score, np.zeros((3, 1)), np.ones((3, 1)), 0)
+
+
+def test_metrics_reject_higher_rank_inputs():
+    y_true = np.array([0, 1])
+    y_proba = np.eye(2)
+
+    with pytest.raises(ValueError, match="at most two dimensions"):
+        amae(y_true[:, None, None], y_true)
+    with pytest.raises(ValueError, match="at most two dimensions"):
+        amae(y_true, y_proba[:, :, None])
+    with pytest.raises(ValueError, match="at most two dimensions"):
+        ranked_probability_score(y_true[:, None, None], y_proba)
+    with pytest.raises(ValueError, match="two-dimensional array"):
+        ranked_probability_score(y_true, y_proba[:, :, None])

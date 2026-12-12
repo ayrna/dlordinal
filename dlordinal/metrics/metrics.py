@@ -71,14 +71,14 @@ def _to_label_array(y: ArrayLike) -> np.ndarray:
     """Converts labels, one-hot targets or predicted probabilities to a 1D array
     of labels.
 
-    Two-dimensional inputs are interpreted as one-hot targets or probabilities and
-    are reduced with ``argmax`` *before* any type conversion, so that probabilities
-    are never truncated.
+    A single column contains labels and is flattened. A matrix with multiple
+    columns contains one-hot targets or probabilities and is reduced with
+    ``argmax`` before any type conversion.
 
     Parameters
     ----------
     y : array-like
-        Labels of shape (N,), or one-hot targets / probabilities of shape (N, J).
+        Labels of shape (N,) or (N, 1), or a matrix of class scores.
 
     Returns
     -------
@@ -86,8 +86,12 @@ def _to_label_array(y: ArrayLike) -> np.ndarray:
         Array of labels of shape (N,).
     """
     y = _to_numpy(y)
-    if y.ndim > 1:
-        y = np.argmax(y, axis=1)
+    if y.ndim > 2:
+        raise ValueError("A label input must have at most two dimensions.")
+    if y.ndim == 2:
+        if y.shape[1] == 1:
+            return y[:, 0]
+        return np.argmax(y, axis=1)
     return y
 
 
@@ -109,9 +113,9 @@ def ranked_probability_score(y_true, y_proba):
     Parameters
     ----------
     y_true : array-like
-            Target labels.
+            Target labels of shape (N,) or (N, 1), or a matrix of class scores.
     y_proba : array-like
-            Predicted probabilities.
+            Predicted probabilities of shape (N, J), where J is the class count.
 
     Returns
     -------
@@ -129,6 +133,10 @@ def ranked_probability_score(y_true, y_proba):
     """
     y_true = _to_label_array(y_true).astype(int)
     y_proba = _to_numpy(y_proba, dtype=float)
+    if y_proba.ndim != 2:
+        raise ValueError(
+            "y_proba must be a two-dimensional array of class probabilities."
+        )
 
     n_classes = y_proba.shape[1]
     if y_true.size and (y_true.min() < 0 or y_true.max() >= n_classes):
