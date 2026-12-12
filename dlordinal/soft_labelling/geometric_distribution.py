@@ -159,15 +159,9 @@ def _get_asymmetric_geometric_soft_labels(J, alphas):
             continue
 
         # Normalizing constants
-        G_left = sum(
-            [(pow(alphas[y][0], abs(y - i)) * (1 - alphas[y][0])) for i in range(0, y)]
-        )
-        G_right = sum(
-            [
-                (pow(alphas[y][0], abs(y - i)) * (1 - alphas[y][0]))
-                for i in range(y + 1, J)
-            ]
-        )
+        # The factor (1 - alpha) of the numerator and of the constants cancels.
+        G_left = sum([pow(alphas[y][0], abs(y - i)) for i in range(0, y)])
+        G_right = sum([pow(alphas[y][0], abs(y - i)) for i in range(y + 1, J)])
 
         # Fraction of alpha supposed to go left and right of y
         # incl. fix for edge cases for first and last class
@@ -191,17 +185,13 @@ def _get_asymmetric_geometric_soft_labels(J, alphas):
                     probs[y, k] = 1.0
             elif k < y:  # left
                 probs[y, k] = (
-                    F_left
-                    * alphas[y][0]
-                    * (1 / G_left * pow(alphas[y][0], (y - k)) * (1 - alphas[y][0]))
+                    F_left * alphas[y][0] * (1 / G_left * pow(alphas[y][0], (y - k)))
                     if F_left > 0
                     else 0
                 )
             elif k > y:  # right
                 probs[y, k] = (
-                    F_right
-                    * alphas[y][0]
-                    * (1 / G_right * pow(alphas[y][0], (k - y)) * (1 - alphas[y][0]))
+                    F_right * alphas[y][0] * (1 / G_right * pow(alphas[y][0], (k - y)))
                     if F_right > 0
                     else 0
                 )
@@ -222,18 +212,14 @@ def _get_symmetric_geometric_soft_labels(J, alphas):
             probs[y, :] = np.array([1 if k == y else 0 for k in range(J)])
             continue
 
-        # Calculate normalizing constant
-        G = sum(
-            [
-                (pow(alpha, abs(y - k)) * (1 - alpha)) if k != y else 0
-                for k in range(0, J)
-            ]
-        )
+        # Calculate normalizing constant. The factor (1 - alpha) of the numerator
+        # and of the constant cancels, which keeps alpha = 1 defined.
+        G = sum([pow(alpha, abs(y - k)) if k != y else 0 for k in range(0, J)])
 
         # Set soft labels for class y
         for k in range(J):
             if y == k:  # true class
                 probs[y, k] = 1 - alpha
             else:  # other classes
-                probs[y, k] = alpha * (1 / G * pow(alpha, (abs(y - k))) * (1 - alpha))
+                probs[y, k] = alpha * (1 / G * pow(alpha, (abs(y - k))))
     return probs
