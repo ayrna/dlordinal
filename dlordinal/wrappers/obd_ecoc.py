@@ -74,7 +74,7 @@ class OBDECOCModel(nn.Module):
             as class scores.
         probas : Tensor
             The predicted probability of belonging to each class :math:`P(y = q)`.
-        labels : Tensor
+        label : Tensor
             The predicted integer label according to the ECOC assignment
             scheme.
         """
