@@ -6,6 +6,38 @@ import pytest
 from dlordinal.soft_labelling import get_geometric_soft_labels
 
 
+@pytest.mark.parametrize("J", [np.int64(5), np.int32(5), np.uint8(5)])
+def test_get_geometric_soft_labels_numpy_integer(J):
+    result = get_geometric_soft_labels(J)
+    np.testing.assert_array_equal(result, get_geometric_soft_labels(5))
+
+
+@pytest.mark.parametrize("J", [True, 5.0, np.float64(5.0), "5"])
+def test_get_geometric_soft_labels_non_integer_error(J):
+    with pytest.raises(ValueError, match="must be a positive integer"):
+        get_geometric_soft_labels(J)
+
+
+@pytest.mark.parametrize(
+    "alphas",
+    [0, np.float32(0.1), np.float64(0.1), np.int64(0), [0.1, 0.1, 0, 0.1, 0.1]],
+)
+def test_get_geometric_soft_labels_numeric_alphas(alphas):
+    result = get_geometric_soft_labels(5, alphas)
+    np.testing.assert_allclose(result.sum(axis=1), 1.0, atol=1e-12)
+    if isinstance(alphas, list):
+        expected = get_geometric_soft_labels(5, [0.1, 0.1, 0.0, 0.1, 0.1])
+    else:
+        expected = get_geometric_soft_labels(5, float(alphas))
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize("alphas", [True, [True, 0.1, 0.1], "0.1"])
+def test_get_geometric_soft_labels_bool_alphas_error(alphas):
+    with pytest.raises(ValueError, match="must either be a single float"):
+        get_geometric_soft_labels(3, alphas)
+
+
 @pytest.mark.parametrize("n, alphas", [(-1, 0.1), (0, 0.1), (1, 0.1)])
 def test_get_geometric_soft_labels_number_of_classes_error(n, alphas):
     with pytest.raises(

@@ -11,6 +11,18 @@ from dlordinal.soft_labelling.beta_distribution import (
 )
 
 
+@pytest.mark.parametrize("J", [np.int64(5), np.int32(5), np.uint8(5)])
+def test_get_beta_soft_labels_numpy_integer(J):
+    result = get_beta_soft_labels(J, "standard")
+    np.testing.assert_array_equal(result, get_beta_soft_labels(5, "standard"))
+
+
+@pytest.mark.parametrize("J", [True, 5.0, np.float64(5.0), "5"])
+def test_get_beta_soft_labels_non_integer_error(J):
+    with pytest.raises(ValueError, match="must be a positive integer"):
+        get_beta_soft_labels(J, "standard")
+
+
 def test_beta_inc():
     # Case 1: Positive Values
     result = _beta_func(2.0, 3.0)
