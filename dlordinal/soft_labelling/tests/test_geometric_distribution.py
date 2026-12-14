@@ -344,3 +344,55 @@ def test_get_geometric_soft_labels_asymmetric_extreme_left():
 
     # Assert that unimodal smoothings for each class sum to one
     np.testing.assert_equal(np.mean(np.sum(result, axis=1)), 1.0)
+
+
+def _reference_symmetric(J, alpha):
+    # Formula of the docstring with the factor (1 - alpha) kept in G.
+    probs = np.zeros((J, J))
+    for y in range(J):
+        G = sum(alpha ** abs(y - k) * (1 - alpha) for k in range(J) if k != y)
+        for k in range(J):
+            if k == y:
+                probs[y, k] = 1 - alpha
+            else:
+                probs[y, k] = alpha * alpha ** abs(y - k) * (1 - alpha) / G
+    return probs
+
+
+@pytest.mark.parametrize("J", [2, 3, 5, 8])
+@pytest.mark.parametrize("alpha", [0.0, 0.5, 1.0])
+def test_get_geometric_soft_labels_rows_sum_to_one(J, alpha):
+    result = get_geometric_soft_labels(J, alpha)
+    np.testing.assert_allclose(result.sum(axis=1), 1.0, atol=1e-12)
+
+
+@pytest.mark.parametrize("J", [2, 3, 5, 8])
+def test_get_geometric_soft_labels_alpha_one(J):
+    result = get_geometric_soft_labels(J, 1.0)
+    # The true class has no mass and the others share it, decreasing with distance.
+    np.testing.assert_allclose(np.diag(result), 0.0, atol=1e-12)
+    np.testing.assert_allclose(
+        result, get_geometric_soft_labels(J, 1 - 1e-9), atol=1e-6
+    )
+
+
+@pytest.mark.parametrize("J", [3, 5])
+def test_get_geometric_soft_labels_alpha_one_asymmetric(J):
+    alphas = [(1.0, 0.5, 0.5)] * J
+    result = get_geometric_soft_labels(J, alphas)
+    np.testing.assert_allclose(result.sum(axis=1), 1.0, atol=1e-12)
+    near_one = [(1 - 1e-9, 0.5, 0.5)] * J
+    np.testing.assert_allclose(
+        result, get_geometric_soft_labels(J, near_one), atol=1e-6
+    )
+
+
+@pytest.mark.parametrize("J", [2, 3, 5, 8])
+@pytest.mark.parametrize("alpha", [0.01, 0.1, 0.3, 0.5, 0.9, 0.999])
+def test_get_geometric_soft_labels_matches_reference(J, alpha):
+    np.testing.assert_allclose(
+        get_geometric_soft_labels(J, alpha),
+        _reference_symmetric(J, alpha),
+        atol=1e-12,
+        rtol=0,
+    )
