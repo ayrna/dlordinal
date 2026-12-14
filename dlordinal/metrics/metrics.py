@@ -407,7 +407,7 @@ def write_metrics_dict_to_file(
     path_str: str,
     filter_fn: Optional[Callable[[str, float], bool]] = lambda n, v: True,
 ) -> None:
-    """Writes a dictionary of metrics to a tabular file.
+    """Writes a dictionary of metrics to a comma-separated file.
     The dictionary is filtered by the filter function.
     The first time that the metrics are saved to the file, the keys are written as
     the header. Subsequent calls append the values to the file.
@@ -420,10 +420,16 @@ def write_metrics_dict_to_file(
             Path to the file that will be saved.
             The directory of the file will be created if it does not exist.
             If the file exists, the metrics will be appended to the file in a new row.
+            The filtered keys must be equal to the header of the file.
     filter_fn : Optional[Callable[[str, bool], bool]], default=lambda n, v: True
             Function that filters the metrics.
             The function takes the name and the value of the metric and returns ``True``
             if the metric should be saved.
+
+    Raises
+    ------
+    ValueError
+            If the file exists and its header differs from the filtered keys.
 
     Examples
     --------
@@ -432,34 +438,42 @@ def write_metrics_dict_to_file(
     >>> write_metrics_dict_to_file(metrics, 'results.txt')
     >>> with open('results.txt', 'r') as f:
     ...     print(f.read())
-    acc	gmsec
-    0.5	0.25
-    0.5	0.25
+    acc,gmsec
+    0.5,0.25
+    0.5,0.25
+    <BLANKLINE>
 
-    >>> write_metrics_dict_to_file(metrics, 'results.txt', filter_fn=lambda name, value: name == 'acc')
-    >>> with open('results.txt', 'r') as f:
+    >>> write_metrics_dict_to_file(metrics, 'acc.txt', filter_fn=lambda name, value: name == 'acc')
+    >>> write_metrics_dict_to_file(metrics, 'acc.txt', filter_fn=lambda name, value: name == 'acc')
+    >>> with open('acc.txt', 'r') as f:
     ...     print(f.read())
     acc
     0.5
     0.5
+    <BLANKLINE>
     """
 
     path = Path(path_str)
     directory = path.parents[0]
     os.makedirs(directory, exist_ok=True)
 
-    if not path.is_file():
+    selected = {k: v for k, v in metrics.items() if filter_fn(k, v)}
+    keys = list(selected.keys())
+
+    if path.is_file():
+        with open(path, "r") as f:
+            line = f.readline().rstrip("\r\n")
+        header = line.split(",") if line else []
+        if header != keys:
+            raise ValueError(
+                f"The metric names {keys} differ from the header {header} of {path}."
+            )
+    else:
         with open(path, "w") as f:
-            for k, v in metrics.items():
-                if filter_fn(k, v):
-                    f.write(f"{k},")
-            f.write("\n")
+            f.write(",".join(keys) + "\n")
 
     with open(path, "a") as f:
-        for k, v in metrics.items():
-            if filter_fn(k, v):
-                f.write(f"{v},")
-        f.write("\n")
+        f.write(",".join(str(v) for v in selected.values()) + "\n")
 
 
 def write_array_to_file(array: np.ndarray, path_str: str, id: str):
@@ -485,7 +499,7 @@ def write_array_to_file(array: np.ndarray, path_str: str, id: str):
     {"array": [0, 1, 2]}
 
     >>> array2 = np.array([3, 4, 5])
-    >>> write_array_to_file(array, 'results.json', 'array2')
+    >>> write_array_to_file(array2, 'results.json', 'array2')
     >>> with open('results.json', 'r') as f:
     ...     print(f.read())
     {"array": [0, 1, 2], "array2": [3, 4, 5]}
