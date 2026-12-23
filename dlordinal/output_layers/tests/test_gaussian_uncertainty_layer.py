@@ -196,3 +196,49 @@ def test_gaussian_uncertainty_layer_matches_normalised_pdf():
     k = torch.arange(6, dtype=x.dtype)
     pdf = torch.exp(-((k[None, :] - mu[:, None]) ** 2) / (2 * sigma[:, None] ** 2))
     assert torch.allclose(probs, pdf / pdf.sum(dim=1, keepdim=True), atol=1e-6)
+
+
+def test_log_output_matches_log_of_probabilities(base_config, torch_device):
+    torch.manual_seed(0)
+    layer = GaussianUncertaintyLayer(**base_config).to(torch_device).double()
+    x = torch.randn(8, base_config["in_features"], device=torch_device).double()
+    probs, sigma = layer(x)
+
+    layer.log_output = True
+    log_probs, log_sigma = layer(x)
+
+    torch.testing.assert_close(log_probs.exp(), probs)
+    torch.testing.assert_close(log_sigma, sigma)
+
+
+def test_log_output_is_finite_when_probabilities_underflow():
+    layer = GaussianUncertaintyLayer(in_features=1, num_classes=5, log_output=True)
+    with torch.no_grad():
+        layer.mu_layer.weight.zero_()
+        layer.mu_layer.bias.fill_(2.0)
+        layer.sigma_layer.weight.zero_()
+        layer.sigma_layer.bias.fill_(-3.0)  # softplus(-3) ~ 0.0486
+    log_probs, sigma = layer(torch.ones(1, 1))
+
+    nll = torch.nn.functional.nll_loss(log_probs, torch.tensor([3]))
+    nll.backward()
+
+    # Class 2 has all the mass, so -log P(y=3) = (3 - 2)^2 / (2 * sigma^2)
+    assert nll.item() == pytest.approx(1 / (2 * sigma.item() ** 2), rel=1e-4)
+    assert torch.isfinite(layer.mu_layer.bias.grad).all()
+    assert torch.isfinite(layer.sigma_layer.bias.grad).all()
+
+
+def test_log_output_works_with_loss_wrapper():
+    from dlordinal.losses import GaussianUncertaintyLossWrapper
+
+    torch.manual_seed(0)
+    layer = GaussianUncertaintyLayer(in_features=3, num_classes=4, log_output=True)
+    output = layer(torch.randn(6, 3))
+    target = torch.tensor([0, 1, 2, 3, 0, 1])
+
+    nll = GaussianUncertaintyLossWrapper(nn.NLLLoss())(output, target)
+    cross_entropy = GaussianUncertaintyLossWrapper(nn.CrossEntropyLoss())(
+        output, target
+    )
+    torch.testing.assert_close(nll, cross_entropy)
