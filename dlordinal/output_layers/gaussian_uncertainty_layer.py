@@ -17,6 +17,13 @@ class GaussianUncertaintyLayer(nn.Module):
     num_classes : int
         Number of discrete output classes.
 
+    log_output : bool, default=False
+        If True, the layer returns log-probabilities instead of probabilities. They
+        are computed in log space, so they stay finite when the probabilities
+        underflow to 0. As they are normalised, they can be passed to
+        :class:`torch.nn.NLLLoss` or, as logits, to
+        :class:`torch.nn.CrossEntropyLoss`.
+
     Attributes
     ----------
     num_classes : int
@@ -27,6 +34,9 @@ class GaussianUncertaintyLayer(nn.Module):
 
     sigma_layer : nn.Linear
         Linear layer used to predict the standard deviation (sigma).
+
+    log_output : bool
+        Whether the layer returns log-probabilities.
 
     Notes
     -----
@@ -45,9 +55,10 @@ class GaussianUncertaintyLayer(nn.Module):
     mu: torch.Tensor
     log_sigma: torch.Tensor
 
-    def __init__(self, in_features: int, num_classes: int):
+    def __init__(self, in_features: int, num_classes: int, *, log_output: bool = False):
         super().__init__()
         self.num_classes = num_classes
+        self.log_output = log_output
         self.mu_layer = nn.Linear(in_features, 1)
         self.sigma_layer = nn.Linear(in_features, 1)
 
@@ -63,7 +74,8 @@ class GaussianUncertaintyLayer(nn.Module):
         Returns
         -------
         probs : torch.Tensor
-            Discrete probability distribution over classes.
+            Discrete probability distribution over classes, or its logarithm if
+            ``log_output=True``.
             Shape: `(batch_size, num_classes)`.
 
         sigma : torch.Tensor
@@ -88,6 +100,9 @@ class GaussianUncertaintyLayer(nn.Module):
         # 4. Normalize to get probabilities. Normalising in log space (softmax) is
         # exact; exp(log_probs) underflows to all zeros for small sigma, which
         # gave zero probabilities and an infinite loss.
-        probs = torch.softmax(log_probs, dim=-1)
+        if self.log_output:
+            probs = torch.log_softmax(log_probs, dim=-1)
+        else:
+            probs = torch.softmax(log_probs, dim=-1)
 
         return probs, sigma
