@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 import torch
 from torch.nn import CrossEntropyLoss
@@ -160,3 +161,10 @@ def test_triangular_loss_weights(device):
     loss3 = loss(input_data, target3)
 
     assert loss1.item() > loss2.item() > loss3.item()
+
+
+@pytest.mark.parametrize("num_classes", [np.int64(5), np.int32(5)])
+def test_triangular_loss_numpy_num_classes(num_classes):
+    loss = TriangularLoss(base_loss=CrossEntropyLoss(), num_classes=num_classes)
+    expected = TriangularLoss(base_loss=CrossEntropyLoss(), num_classes=5)
+    assert torch.equal(loss.cls_probs, expected.cls_probs)

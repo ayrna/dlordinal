@@ -1,6 +1,8 @@
 import numpy as np
 from scipy.special import softmax
 
+from .utils import check_num_classes
+
 
 def get_exponential_soft_labels(J, p=1.0, tau=1.0):
     """Get soft labels from exponential distribution for ``J`` classes or splits as
@@ -48,8 +50,7 @@ def get_exponential_soft_labels(J, p=1.0, tau=1.0):
     [0.01165623, 0.03168492, 0.08612854, 0.23412166, 0.63640865]])
     """
 
-    if J < 2 or not isinstance(J, int):
-        raise ValueError(f"{J=} must be a positive integer greater than 1")
+    J = check_num_classes(J)
 
     probs = []
 

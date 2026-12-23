@@ -1,6 +1,9 @@
+import numbers
 from typing import Union
 
 import numpy as np
+
+from .utils import check_num_classes
 
 
 def get_geometric_soft_labels(J: int, alphas: Union[float, list] = 0.1):
@@ -98,11 +101,16 @@ def get_geometric_soft_labels(J: int, alphas: Union[float, list] = 0.1):
        [0.00009001, 0.00090009, 0.0090009 , 0.090009  , 0.9       ]])
     """
 
-    if not isinstance(J, int) or J < 2:
-        raise ValueError(f"J={J} must be a positive integer greater than 1")
+    J = check_num_classes(J)
 
     if isinstance(alphas, list) and len(alphas) != J:
         raise ValueError(f"Size of alphas={len(alphas)} must be equal to J={J}")
+
+    # Accept int and NumPy numbers for the smoothing factors
+    if _is_real(alphas):
+        alphas = float(alphas)
+    elif isinstance(alphas, list):
+        alphas = [float(a) if _is_real(a) else a for a in alphas]
 
     if (
         not isinstance(alphas, float)
@@ -148,6 +156,10 @@ def get_geometric_soft_labels(J: int, alphas: Union[float, list] = 0.1):
         probs = _get_symmetric_geometric_soft_labels(J, alphas)
 
     return probs
+
+
+def _is_real(x):
+    return isinstance(x, numbers.Real) and not isinstance(x, bool)
 
 
 def _get_asymmetric_geometric_soft_labels(J, alphas):
