@@ -7,7 +7,7 @@ from typing import Callable, Dict, Optional
 import numpy as np
 from numpy.typing import ArrayLike
 from sklearn.metrics import recall_score
-from sklearn.utils import check_consistent_length
+from sklearn.utils import assert_all_finite, check_consistent_length
 
 
 def _to_numpy(x: ArrayLike, dtype: Optional[np.dtype] = None) -> np.ndarray:
@@ -96,6 +96,7 @@ def _to_label_array(y: ArrayLike) -> np.ndarray:
     if y.dtype == bool or np.issubdtype(y.dtype, np.unsignedinteger):
         # NumPy cannot subtract booleans, and uint8 0 - 1 wraps around to 255
         y = y.astype(np.int64)
+    assert_all_finite(y)
     return y
 
 

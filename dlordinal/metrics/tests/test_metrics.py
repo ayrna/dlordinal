@@ -418,3 +418,13 @@ def test_metrics_reject_string_labels(metric, dtype):
     y = np.array(["low", "high"], dtype=dtype)
     with pytest.raises(ValueError, match="only defined for numeric labels"):
         metric(y, y)
+
+
+@pytest.mark.parametrize("metric", [amae, mmae, accuracy_off1])
+def test_metrics_reject_nan_labels(metric):
+    y_true = np.array([0, 1, np.nan, 2])
+    y_pred = np.array([0, 1, 2, 2])
+    with pytest.raises(ValueError, match="contains NaN"):
+        metric(y_true, y_pred)
+    with pytest.raises(ValueError, match="contains NaN"):
+        metric(y_pred, y_true)
