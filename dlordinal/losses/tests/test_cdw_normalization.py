@@ -304,3 +304,12 @@ def test_weighted_mean_validates_class_weights(weight):
 def test_new_options_are_keyword_only():
     with pytest.raises(TypeError):
         CDWCELoss(4, 0.5, None, 0.0, "sum")
+
+
+def test_weighted_mean_half_precision_does_not_overflow(device):
+    # The unweighted sum of 20000 losses exceeds the largest float16 value.
+    logits = torch.zeros(20000, 5, dtype=torch.float16, device=device)
+    targets = torch.zeros(20000, dtype=torch.long, device=device)
+    loss = CDWCELoss(5, alpha=2.0, reduction="weighted_mean")(logits, targets)
+    expected = CDWCELoss(5, alpha=2.0)(logits.double(), targets)
+    assert loss.item() == pytest.approx(expected.item(), rel=1e-3)
