@@ -7,6 +7,7 @@ from typing import Callable, Dict, Optional
 import numpy as np
 from numpy.typing import ArrayLike
 from sklearn.metrics import recall_score
+from sklearn.utils import check_consistent_length
 
 
 def _to_numpy(x: ArrayLike, dtype: Optional[np.dtype] = None) -> np.ndarray:
@@ -83,18 +84,30 @@ def _to_label_array(y: ArrayLike) -> np.ndarray:
     Returns
     -------
     np.ndarray
-        Array of labels of shape (N,). Unsigned integer labels are returned as
-        ``int64`` so that differences between labels do not wrap around.
+        Array of labels of shape (N,). Boolean and unsigned integer labels are
+        returned as ``int64`` so that labels can be subtracted without errors or
+        wrap-around.
     """
     y = _to_numpy(y)
     if y.ndim > 2:
         raise ValueError("A label input must have at most two dimensions.")
     if y.ndim == 2:
         y = y[:, 0] if y.shape[1] == 1 else np.argmax(y, axis=1)
-    if np.issubdtype(y.dtype, np.unsignedinteger):
-        # Differences of unsigned labels wrap around, e.g. uint8 0 - 1 = 255
+    if y.dtype == bool or np.issubdtype(y.dtype, np.unsignedinteger):
+        # NumPy cannot subtract booleans, and uint8 0 - 1 wraps around to 255
         y = y.astype(np.int64)
     return y
+
+
+def _label_distances(y_true: np.ndarray, y_pred: np.ndarray) -> np.ndarray:
+    """Computes the absolute differences between two arrays of numeric labels."""
+    try:
+        return np.abs(y_true - y_pred)
+    except TypeError as e:
+        raise ValueError(
+            "Distances between labels are only defined for numeric labels, got"
+            f" dtypes {y_true.dtype} and {y_pred.dtype}."
+        ) from e
 
 
 def _per_class_recall(y_true: np.ndarray, y_pred: np.ndarray) -> np.ndarray:
@@ -139,6 +152,7 @@ def ranked_probability_score(y_true, y_proba):
         raise ValueError(
             "y_proba must be a two-dimensional array of class probabilities."
         )
+    check_consistent_length(y_true, y_proba)
 
     n_classes = y_proba.shape[1]
     if y_true.size and (y_true.min() < 0 or y_true.max() >= n_classes):
@@ -225,11 +239,12 @@ def accuracy_off1(y_true: np.ndarray, y_pred: np.ndarray, labels=None) -> float:
     """
     y_true = _to_label_array(y_true)
     y_pred = _to_label_array(y_pred)
+    check_consistent_length(y_true, y_pred)
 
     if labels is None:
         # Distances are measured on the label values, so classes that are absent
         # from the data cannot make two distant classes look adjacent.
-        return float(np.mean(np.abs(y_true - y_pred) <= 1))
+        return float(np.mean(_label_distances(y_true, y_pred) <= 1))
 
     labels = _to_numpy(labels)
     sorter = np.argsort(labels)
@@ -345,9 +360,10 @@ def _per_class_mae(y_true: ArrayLike, y_pred: ArrayLike) -> np.ndarray:
     """
     y_true = _to_label_array(y_true)
     y_pred = _to_label_array(y_pred)
+    check_consistent_length(y_true, y_pred)
 
+    abs_errors = _label_distances(y_true, y_pred).astype(np.float64)
     classes, inverse = np.unique(y_true, return_inverse=True)
-    abs_errors = np.abs(y_true - y_pred).astype(np.float64)
     error_sums = np.bincount(inverse, weights=abs_errors, minlength=len(classes))
     counts = np.bincount(inverse, minlength=len(classes))
     return error_sums / counts

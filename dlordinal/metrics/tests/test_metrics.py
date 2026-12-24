@@ -388,3 +388,33 @@ def test_amae_unsigned_labels_do_not_wrap_around():
     y_pred = np.array(_DTYPE_Y_PRED, dtype=np.uint8)
     assert amae(y_true, y_pred) == pytest.approx(0.5)
     assert amae(y_true[:, None], y_pred[:, None]) == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize("convert", [np.asarray, torch.tensor])
+def test_metrics_accept_boolean_labels(convert):
+    y_true = convert([True, False, True])
+    y_pred = convert([True, True, True])
+    assert amae(y_true, y_pred) == pytest.approx(0.5)
+    assert mmae(y_true, y_pred) == pytest.approx(1.0)
+    assert accuracy_off1(y_true, y_pred) == pytest.approx(1.0)
+    assert accuracy_off1(y_true, y_pred, labels=[False, True]) == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("metric", [amae, mmae, accuracy_off1])
+def test_metrics_reject_inconsistent_lengths(metric):
+    with pytest.raises(ValueError, match="inconsistent numbers of samples"):
+        metric(np.array([0, 1, 2, 3]), np.array([0]))
+
+
+@pytest.mark.parametrize("n_samples", [2, 4])
+def test_ranked_probability_score_rejects_inconsistent_lengths(n_samples):
+    with pytest.raises(ValueError, match="inconsistent numbers of samples"):
+        ranked_probability_score(np.zeros(n_samples, dtype=int), np.eye(3))
+
+
+@pytest.mark.parametrize("dtype", [str, object])
+@pytest.mark.parametrize("metric", [amae, mmae, accuracy_off1])
+def test_metrics_reject_string_labels(metric, dtype):
+    y = np.array(["low", "high"], dtype=dtype)
+    with pytest.raises(ValueError, match="only defined for numeric labels"):
+        metric(y, y)
