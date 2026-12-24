@@ -159,3 +159,13 @@ def test_general_triangular_alphas_indexing_convention():
 def test_general_triangular_soft_labels_wrong_shape_message():
     with pytest.raises(ValueError, match=re.escape("but got (3,)")):
         get_general_triangular_soft_labels(3, [0.1, 0.1, 0.1])
+
+
+@pytest.mark.parametrize("left,right", [(0.0, 0.05), (0.1, 0.0), (0.0, 0.0)])
+def test_zero_error_on_one_side(left, right):
+    # The alphas are the probabilities assigned to the neighbouring classes
+    alphas = [0, 0, 0.1, left, right, 0.05]
+
+    probs = get_general_triangular_soft_labels(3, alphas)
+
+    np.testing.assert_allclose(probs[1], [left, 1 - left - right, right], atol=1e-6)

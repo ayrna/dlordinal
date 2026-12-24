@@ -84,7 +84,22 @@ def get_general_triangular_params(J: int, alphas: np.ndarray, verbose: int = 0):
         c = 1
         return a, b, c
 
+    def tail(J, alpha):
+        # Distance between a class boundary and the end of the triangle when the
+        # error on the other side is zero
+        root = math.sqrt(2.25 * alpha**2 + 2 * alpha * (1 - alpha))
+        return (1.5 * alpha + root) / (2 * J * (1 - alpha))
+
     def abcj(J, j, alpha2j_1, alpha2j):
+        c = (2 * j - 1) / (2 * J)
+
+        # The equations below are undefined for a zero error: the triangle then
+        # ends at the class boundary on that side
+        if alpha2j_1 == 0:
+            return (j - 1) / J, j / J + tail(J, alpha2j), c
+        if alpha2j == 0:
+            return (j - 1) / J - tail(J, alpha2j_1), j / J, c
+
         # Calculation of the terms of the system of equations
         # b = ...
         numa2 = 2 * J**2 - 2 * J**2 * alpha2j_1
@@ -101,7 +116,6 @@ def get_general_triangular_params(J: int, alphas: np.ndarray, verbose: int = 0):
         denb0 = -2 * J * j * alpha2j + J * alpha2j
 
         a, b = symbols("a, b")
-        c = (2 * j - 1) / (2 * J)
         eq1 = Eq((numa2 * a**2 + numa1 * a + numa0) / (dena0 + dena1 * a), b)
         eq2 = Eq((numb2 * b**2 + numb1 * b + numb0) / (denb1 * b + denb0), a)
 
