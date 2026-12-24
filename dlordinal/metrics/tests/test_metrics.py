@@ -287,6 +287,17 @@ def test_write_metrics_dict_to_file_different_keys(tmp_path):
     assert path.read_text().splitlines() == ["acc,gmsec", "0.5,0.25"]
 
 
+def test_write_metrics_dict_to_file_append_to_old_format(tmp_path):
+    # Files written by dlordinal <= 2.7.0 have a comma after every field
+    path = tmp_path / "results.txt"
+    path.write_text("acc,gmsec,\n0.5,0.25,\n")
+    write_metrics_dict_to_file({"acc": 0.75, "gmsec": 0.125}, str(path))
+    assert path.read_text() == "acc,gmsec,\n0.5,0.25,\n0.75,0.125,\n"
+    with pytest.raises(ValueError, match="header"):
+        write_metrics_dict_to_file({"acc": 0.75}, str(path))
+    assert path.read_text() == "acc,gmsec,\n0.5,0.25,\n0.75,0.125,\n"
+
+
 def test_write_array_to_file():
     array = np.array([0, 1, 2])
     path_str = "test_results.json"

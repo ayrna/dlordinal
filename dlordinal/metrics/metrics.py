@@ -421,6 +421,8 @@ def write_metrics_dict_to_file(
             The directory of the file will be created if it does not exist.
             If the file exists, the metrics will be appended to the file in a new row.
             The filtered keys must be equal to the header of the file.
+            Files written by dlordinal 2.7.0 or earlier end every line with a comma.
+            Rows appended to such a file keep the trailing comma.
     filter_fn : Optional[Callable[[str, bool], bool]], default=lambda n, v: True
             Function that filters the metrics.
             The function takes the name and the value of the metric and returns ``True``
@@ -459,10 +461,15 @@ def write_metrics_dict_to_file(
 
     selected = {k: v for k, v in metrics.items() if filter_fn(k, v)}
     keys = list(selected.keys())
+    line_end = "\n"
 
     if path.is_file():
         with open(path, "r") as f:
             line = f.readline().rstrip("\r\n")
+        if line.endswith(","):
+            # dlordinal <= 2.7.0 wrote a comma after every field
+            line = line[:-1]
+            line_end = ",\n"
         header = line.split(",") if line else []
         if header != keys:
             raise ValueError(
@@ -473,7 +480,7 @@ def write_metrics_dict_to_file(
             f.write(",".join(keys) + "\n")
 
     with open(path, "a") as f:
-        f.write(",".join(str(v) for v in selected.values()) + "\n")
+        f.write(",".join(str(v) for v in selected.values()) + line_end)
 
 
 def write_array_to_file(array: np.ndarray, path_str: str, id: str):
