@@ -1,6 +1,9 @@
+import numbers
 from typing import Union
 
 import numpy as np
+
+from .utils import check_num_classes
 
 
 def get_geometric_soft_labels(J: int, alphas: Union[float, list] = 0.1):
@@ -98,11 +101,16 @@ def get_geometric_soft_labels(J: int, alphas: Union[float, list] = 0.1):
        [0.00009001, 0.00090009, 0.0090009 , 0.090009  , 0.9       ]])
     """
 
-    if not isinstance(J, int) or J < 2:
-        raise ValueError(f"J={J} must be a positive integer greater than 1")
+    J = check_num_classes(J)
 
     if isinstance(alphas, list) and len(alphas) != J:
         raise ValueError(f"Size of alphas={len(alphas)} must be equal to J={J}")
+
+    # Accept int and NumPy numbers for the smoothing factors
+    if _is_real(alphas):
+        alphas = float(alphas)
+    elif isinstance(alphas, list):
+        alphas = [float(a) if _is_real(a) else a for a in alphas]
 
     if (
         not isinstance(alphas, float)
@@ -150,6 +158,10 @@ def get_geometric_soft_labels(J: int, alphas: Union[float, list] = 0.1):
     return probs
 
 
+def _is_real(x):
+    return isinstance(x, numbers.Real) and not isinstance(x, bool)
+
+
 def _get_asymmetric_geometric_soft_labels(J, alphas):
     probs = np.zeros((J, J))
     for y in range(J):
@@ -159,15 +171,9 @@ def _get_asymmetric_geometric_soft_labels(J, alphas):
             continue
 
         # Normalizing constants
-        G_left = sum(
-            [(pow(alphas[y][0], abs(y - i)) * (1 - alphas[y][0])) for i in range(0, y)]
-        )
-        G_right = sum(
-            [
-                (pow(alphas[y][0], abs(y - i)) * (1 - alphas[y][0]))
-                for i in range(y + 1, J)
-            ]
-        )
+        # The factor (1 - alpha) of the numerator and of the constants cancels.
+        G_left = sum([pow(alphas[y][0], abs(y - i)) for i in range(0, y)])
+        G_right = sum([pow(alphas[y][0], abs(y - i)) for i in range(y + 1, J)])
 
         # Fraction of alpha supposed to go left and right of y
         # incl. fix for edge cases for first and last class
@@ -191,17 +197,13 @@ def _get_asymmetric_geometric_soft_labels(J, alphas):
                     probs[y, k] = 1.0
             elif k < y:  # left
                 probs[y, k] = (
-                    F_left
-                    * alphas[y][0]
-                    * (1 / G_left * pow(alphas[y][0], (y - k)) * (1 - alphas[y][0]))
+                    F_left * alphas[y][0] * (1 / G_left * pow(alphas[y][0], (y - k)))
                     if F_left > 0
                     else 0
                 )
             elif k > y:  # right
                 probs[y, k] = (
-                    F_right
-                    * alphas[y][0]
-                    * (1 / G_right * pow(alphas[y][0], (k - y)) * (1 - alphas[y][0]))
+                    F_right * alphas[y][0] * (1 / G_right * pow(alphas[y][0], (k - y)))
                     if F_right > 0
                     else 0
                 )
@@ -222,18 +224,14 @@ def _get_symmetric_geometric_soft_labels(J, alphas):
             probs[y, :] = np.array([1 if k == y else 0 for k in range(J)])
             continue
 
-        # Calculate normalizing constant
-        G = sum(
-            [
-                (pow(alpha, abs(y - k)) * (1 - alpha)) if k != y else 0
-                for k in range(0, J)
-            ]
-        )
+        # Calculate normalizing constant. The factor (1 - alpha) of the numerator
+        # and of the constant cancels, which keeps alpha = 1 defined.
+        G = sum([pow(alpha, abs(y - k)) if k != y else 0 for k in range(0, J)])
 
         # Set soft labels for class y
         for k in range(J):
             if y == k:  # true class
                 probs[y, k] = 1 - alpha
             else:  # other classes
-                probs[y, k] = alpha * (1 / G * pow(alpha, (abs(y - k))) * (1 - alpha))
+                probs[y, k] = alpha * (1 / G * pow(alpha, (abs(y - k))))
     return probs

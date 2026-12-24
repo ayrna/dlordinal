@@ -3,7 +3,7 @@ from typing import Dict, List, Union
 import numpy as np
 from scipy.special import gamma, hyp2f1
 
-from .utils import get_intervals
+from .utils import check_num_classes, get_intervals
 
 
 def _beta_func(a, b):  # pragma: no cover
@@ -93,16 +93,15 @@ def _get_beta_soft_label(J, p, q, a=1.0):  # pragma: no cover
 
     Example
     -------
-    >>> from dlordinal.soft_labelling import get_beta_soft_labels
-    >>> get_beta_soft_labels(3, 2, 3)
-    [0.4074074080000002, 0.48148148059259255, 0.11111111140740726]
-    >>> get_beta_soft_labels(5, 5, 1, a=2)
-    [1.0240000307200007e-07, 0.00010475520052121611, 0.005941759979320316,
-      0.10132756401484902, 0.8926258084053067]
+    >>> import numpy as np
+    >>> from dlordinal.soft_labelling.beta_distribution import _get_beta_soft_label
+    >>> np.round(_get_beta_soft_label(3, 2, 3), 4)
+    array([0.4074, 0.4815, 0.1111])
+    >>> np.round(_get_beta_soft_label(5, 5, 1, a=2), 3)
+    array([0.   , 0.   , 0.006, 0.101, 0.893])
     """
 
-    if J < 2 or not isinstance(J, int):
-        raise ValueError(f"{J=} must be a positive integer greater than 1")
+    J = check_num_classes(J)
 
     if p <= 0:
         raise ValueError(f"{p=} must be positive")
@@ -370,34 +369,28 @@ def get_beta_soft_labels(J: int, params_set: Union[str, Dict[int, List]] = "stan
 
     Returns
     -------
-    probs: list
-            List of ``J`` elements where each elements is also a list of ``J`` elements.
-            Each inner list represents the soft label of class ``j`` for each of the
+    probs: numpy.ndarray of shape (J, J)
+            Each row represents the soft label of class ``j`` for each of the
             ``J`` classes. For example: ``probs[j]`` is the soft label for class ``j``.
             Then, ``probs[j][k]`` is the probability of assigning class ``k`` to the
             instance that belongs to class ``j``.
 
     Example
     -------
-    >>> from dlordinal.soft_labelling import get_beta_softlabels
-    >>> get_beta_softlabels(3)
-    [[0.802469132197531, 0.18518518474074064, 0.01234567906172801],
-    [0.17329675405578432, 0.6534064918884313, 0.1732967540557846],
-    [0.012345679061728405, 0.1851851847407408, 0.8024691321975309]]
-    >>> get_beta_softlabels(5)
-    [[0.8322278330066323, 0.15097599903815717, 0.01614079995258888,
-    0.0006528000025611824, 2.5600000609360407e-06], [0.16306230596685573,
-    0.6740152119811103, 0.15985465217901373, 0.003067150177798128,
-    6.796952229937148e-07], [0.0005973937258183486, 0.16304604740785777,
-    0.6727131177326486, 0.16304604740785367, 0.000597393725820794],
-    [6.796952207410873e-07, 0.0030671501777993896, 0.15985465217901168,
-    0.6740152119811109, 0.16306230596685678], [2.560000061440001e-06,
-    0.0006528000025600005, 0.01614079995258879, 0.1509759990381568,
-    0.8322278330066332]]
+    >>> from dlordinal.soft_labelling import get_beta_soft_labels
+    >>> get_beta_soft_labels(3).round(4)
+    array([[0.8025, 0.1852, 0.0123],
+           [0.1733, 0.6534, 0.1733],
+           [0.0123, 0.1852, 0.8025]])
+    >>> get_beta_soft_labels(5).round(3)
+    array([[0.832, 0.151, 0.016, 0.001, 0.   ],
+           [0.163, 0.674, 0.16 , 0.003, 0.   ],
+           [0.001, 0.163, 0.673, 0.163, 0.001],
+           [0.   , 0.003, 0.16 , 0.674, 0.163],
+           [0.   , 0.001, 0.016, 0.151, 0.832]])
     """
 
-    if J <= 0:
-        raise ValueError(f"{J=} must be a positive integer")
+    J = check_num_classes(J)
 
     if isinstance(params_set, str):
         if params_set in _beta_params_sets:

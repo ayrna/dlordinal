@@ -27,7 +27,8 @@ class TriangularLoss(CustomTargetsLoss):
         Number of classes. This defines the size of the probability distribution.
     alpha2 : float, default=0.05
         Parameter that controls the amount of probability deposited in adjacent classes.
-        Higher values increase the contribution of adjacent classes.
+        Higher values increase the contribution of adjacent classes. It must be in
+        [0, 2/9] for ``num_classes >= 3``, otherwise a ``ValueError`` is raised.
     eta : float, default=1.0
         Regularisation parameter that controls the influence of the triangular regularisation
         term. A value of 1.0 gives equal weight to the base loss and the triangular term,

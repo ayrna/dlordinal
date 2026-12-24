@@ -1,3 +1,5 @@
+import doctest
+
 import numpy as np
 import pytest
 
@@ -7,6 +9,18 @@ from dlordinal.soft_labelling.beta_distribution import (
     _beta_func,
     _get_beta_soft_label,
 )
+
+
+@pytest.mark.parametrize("J", [np.int64(5), np.int32(5), np.uint8(5)])
+def test_get_beta_soft_labels_numpy_integer(J):
+    result = get_beta_soft_labels(J, "standard")
+    np.testing.assert_array_equal(result, get_beta_soft_labels(5, "standard"))
+
+
+@pytest.mark.parametrize("J", [True, 5.0, np.float64(5.0), "5"])
+def test_get_beta_soft_labels_non_integer_error(J):
+    with pytest.raises(ValueError, match="must be a positive integer"):
+        get_beta_soft_labels(J, "standard")
 
 
 def test_beta_inc():
@@ -284,3 +298,12 @@ def test_beta_softlabels_custom_params_2(J):
     result_standard = get_beta_soft_labels(J, params_set="standard")
     result_custom = get_beta_soft_labels(J, params_set=params)
     assert result_standard == pytest.approx(result_custom, rel=1e-6)
+
+
+@pytest.mark.parametrize("func", [get_beta_soft_labels, _get_beta_soft_label])
+def test_beta_docstring_examples(func):
+    test = doctest.DocTestFinder().find(func, globs={})[0]
+    runner = doctest.DocTestRunner(optionflags=doctest.NORMALIZE_WHITESPACE)
+    runner.run(test)
+    assert runner.tries > 0
+    assert runner.failures == 0

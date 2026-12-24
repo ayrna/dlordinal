@@ -1,6 +1,7 @@
 import pytest
 import torch
 from torch import nn
+from torch.distributions import Binomial
 
 from dlordinal.output_layers import BinomialLayer
 
@@ -153,3 +154,42 @@ def test_deterministic_init(base_config, torch_device):
 
     for p1, p2 in zip(layer1.parameters(), layer2.parameters()):
         assert torch.allclose(p1, p2)
+
+
+def _layer_with_identity_logit(num_classes, dtype):
+    layer = BinomialLayer(in_features=1, num_classes=num_classes).to(dtype)
+    with torch.no_grad():
+        layer.p_layer.weight.fill_(1.0)
+        layer.p_layer.bias.zero_()
+    return layer
+
+
+@pytest.mark.parametrize(
+    "z, dtype",
+    [(17.0, torch.float32), (20.0, torch.float32), (40.0, torch.float64)],
+)
+def test_gradient_does_not_vanish_for_large_logits(z, dtype):
+    """-log P(y=0) = (J - 1) * softplus(z), so its gradient is (J - 1) * sigmoid(z)."""
+    num_classes = 5
+    layer = _layer_with_identity_logit(num_classes, dtype)
+    x = torch.tensor([[z]], dtype=dtype, requires_grad=True)
+
+    nll = -torch.log(layer(x)[0, 0])
+    nll.backward()
+
+    expected = (num_classes - 1) * torch.sigmoid(torch.tensor(z, dtype=dtype))
+    assert x.grad.item() == pytest.approx(expected.item(), rel=1e-4)
+
+
+@pytest.mark.parametrize("num_classes", [2, 5, 10])
+def test_output_matches_probs_parametrisation_for_moderate_logits(num_classes):
+    layer = _layer_with_identity_logit(num_classes, torch.float32)
+    z = torch.linspace(-6.0, 6.0, 13)[:, None]
+
+    with torch.no_grad():
+        probs = layer(z)
+        p = torch.sigmoid(z)
+        k = torch.arange(num_classes, dtype=z.dtype)
+        previous = torch.exp(Binomial(total_count=num_classes - 1, probs=p).log_prob(k))
+
+    torch.testing.assert_close(probs, previous, atol=1e-6, rtol=1e-5)

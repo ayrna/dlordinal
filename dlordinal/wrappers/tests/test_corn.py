@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 import torch
+from sklearn.metrics import accuracy_score
 
 # Assuming CORNClassifierWrapper is available
 from dlordinal.wrappers import CORNClassifierWrapper
@@ -176,11 +177,10 @@ def test_attribute_delegation(torch_device):
         ),
     ],
 )
-def test_predict_proba_corn_logic(
-    input_logits, threshold, expected_probs, torch_device
-):
-    """Tests that predict_proba correctly applies the CORN logic using
-    a variable threshold on the specified device."""
+def test_predict_corn_logic(input_logits, threshold, expected_probs, torch_device):
+    """Tests that predict correctly applies the CORN logic using
+    a variable threshold on the specified device. ``expected_probs`` is the one-hot
+    encoding of the expected class."""
 
     # Initialize mock and wrapper with the specific threshold
     mock_classifier = MockClassifier(input_logits, device=torch_device)
@@ -188,12 +188,51 @@ def test_predict_proba_corn_logic(
 
     # X is irrelevant for the mock
     X_dummy = None
-    result_probs = wrapper.predict_proba(X_dummy)
+    predicted_labels = wrapper.predict(X_dummy)
 
-    # The output is always NumPy on CPU for safe comparison
-    assert np.array_equal(result_probs, expected_probs)
-    assert result_probs.shape == expected_probs.shape
+    assert np.array_equal(predicted_labels, expected_probs.argmax(axis=1))
+
+
+@pytest.mark.parametrize(
+    "input_logits",
+    [
+        torch.tensor([[-5.0, -5.0, -5.0]]),
+        torch.tensor([[3.0, -3.0, -3.0], [3.0, 3.0, -3.0], [0.2, -0.4, 1.3]]),
+        torch.tensor([[50.0, 50.0, 50.0, 50.0]]),
+    ],
+)
+def test_predict_proba_returns_corn_class_probabilities(input_logits, torch_device):
+    """predict_proba returns P(y=k) = P(y>k-1) - P(y>k), with
+    P(y>k) = prod_{i<=k} sigmoid(z_i)."""
+    mock_classifier = MockClassifier(input_logits, device=torch_device)
+    wrapper = CORNClassifierWrapper(mock_classifier)
+
+    result_probs = wrapper.predict_proba(None)
+
+    cum = np.cumprod(1 / (1 + np.exp(-input_logits.double().numpy())), axis=1)
+    n = cum.shape[0]
+    expected = np.hstack([np.ones((n, 1)), cum]) - np.hstack([cum, np.zeros((n, 1))])
+
+    assert isinstance(result_probs, np.ndarray)
     assert result_probs.dtype == np.float32
+    assert result_probs.shape == (n, input_logits.shape[1] + 1)
+    assert np.all(result_probs >= 0)
+    assert np.allclose(result_probs.sum(axis=1), 1.0, atol=1e-6)
+    assert np.allclose(result_probs, expected, atol=1e-6)
+
+
+def test_wrapper_can_be_pickled_and_deep_copied():
+    """__getattr__ delegation must not recurse while the wrapper is rebuilt."""
+    import copy
+    import pickle
+
+    wrapper = CORNClassifierWrapper(
+        MockClassifier(torch.zeros(1, 3), device="cpu"), threshold=0.7
+    )
+    for clone in (copy.deepcopy(wrapper), pickle.loads(pickle.dumps(wrapper))):
+        assert clone.threshold == 0.7
+        assert isinstance(clone.classifier, MockClassifier)
+        assert clone.some_attribute == 42
 
 
 # --- `predict` Tests ---
@@ -295,3 +334,53 @@ def test_call_method_exists():
 
     # Test that the wrapper instance is callable
     assert callable(wrapper)
+
+
+# --- `score` Tests ---
+def test_score_uses_wrapper_predict_not_wrapped_classifier_score(torch_device):
+    """score must be the accuracy of the CORN predict, not the forwarded score."""
+    logits = torch.tensor(
+        [[10.0, 10.0, 10.0], [10.0, -10.0, -10.0], [-10.0, -10.0, -10.0]]
+    )
+
+    class ScoringClassifier(MockClassifier):
+        def score(self, X, y):
+            return -1.0
+
+    wrapper = CORNClassifierWrapper(ScoringClassifier(logits, torch_device))
+    y = np.array([3, 1, 2])
+
+    # CORN predictions are [3, 1, 0]
+    assert wrapper.score(None, y) == accuracy_score(y, wrapper.predict(None))
+    assert wrapper.score(None, y) == pytest.approx(2 / 3)
+    sample_weight = np.array([1.0, 1.0, 2.0])
+    assert wrapper.score(None, y, sample_weight=sample_weight) == pytest.approx(
+        accuracy_score(y, wrapper.predict(None), sample_weight=sample_weight)
+    )
+
+
+def test_score_with_skorch_net_matches_predict_accuracy():
+    skorch = pytest.importorskip("skorch")
+
+    from dlordinal.losses import CORNLoss
+
+    torch.manual_seed(0)
+    rng = np.random.default_rng(0)
+    num_classes = 4
+    X = rng.normal(size=(200, 3)).astype(np.float32)
+    latent = X @ np.array([1.5, -1.0, 0.5]) + rng.normal(scale=0.3, size=200)
+    y = np.digitize(latent, np.quantile(latent, [0.25, 0.5, 0.75])).astype(np.int64)
+    net = skorch.NeuralNetClassifier(
+        torch.nn.Sequential(
+            torch.nn.Linear(3, 8), torch.nn.ReLU(), torch.nn.Linear(8, num_classes - 1)
+        ),
+        criterion=CORNLoss(num_classes=num_classes),
+        max_epochs=30,
+        lr=0.1,
+        train_split=None,
+        verbose=0,
+    )
+    net.fit(X, y)
+    wrapper = CORNClassifierWrapper(net)
+
+    assert wrapper.score(X, y) == accuracy_score(y, wrapper.predict(X))

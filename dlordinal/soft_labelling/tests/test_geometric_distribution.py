@@ -6,6 +6,38 @@ import pytest
 from dlordinal.soft_labelling import get_geometric_soft_labels
 
 
+@pytest.mark.parametrize("J", [np.int64(5), np.int32(5), np.uint8(5)])
+def test_get_geometric_soft_labels_numpy_integer(J):
+    result = get_geometric_soft_labels(J)
+    np.testing.assert_array_equal(result, get_geometric_soft_labels(5))
+
+
+@pytest.mark.parametrize("J", [True, 5.0, np.float64(5.0), "5"])
+def test_get_geometric_soft_labels_non_integer_error(J):
+    with pytest.raises(ValueError, match="must be a positive integer"):
+        get_geometric_soft_labels(J)
+
+
+@pytest.mark.parametrize(
+    "alphas",
+    [0, np.float32(0.1), np.float64(0.1), np.int64(0), [0.1, 0.1, 0, 0.1, 0.1]],
+)
+def test_get_geometric_soft_labels_numeric_alphas(alphas):
+    result = get_geometric_soft_labels(5, alphas)
+    np.testing.assert_allclose(result.sum(axis=1), 1.0, atol=1e-12)
+    if isinstance(alphas, list):
+        expected = get_geometric_soft_labels(5, [0.1, 0.1, 0.0, 0.1, 0.1])
+    else:
+        expected = get_geometric_soft_labels(5, float(alphas))
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize("alphas", [True, [True, 0.1, 0.1], "0.1"])
+def test_get_geometric_soft_labels_bool_alphas_error(alphas):
+    with pytest.raises(ValueError, match="must either be a single float"):
+        get_geometric_soft_labels(3, alphas)
+
+
 @pytest.mark.parametrize("n, alphas", [(-1, 0.1), (0, 0.1), (1, 0.1)])
 def test_get_geometric_soft_labels_number_of_classes_error(n, alphas):
     with pytest.raises(
@@ -344,3 +376,55 @@ def test_get_geometric_soft_labels_asymmetric_extreme_left():
 
     # Assert that unimodal smoothings for each class sum to one
     np.testing.assert_equal(np.mean(np.sum(result, axis=1)), 1.0)
+
+
+def _reference_symmetric(J, alpha):
+    # Formula of the docstring with the factor (1 - alpha) kept in G.
+    probs = np.zeros((J, J))
+    for y in range(J):
+        G = sum(alpha ** abs(y - k) * (1 - alpha) for k in range(J) if k != y)
+        for k in range(J):
+            if k == y:
+                probs[y, k] = 1 - alpha
+            else:
+                probs[y, k] = alpha * alpha ** abs(y - k) * (1 - alpha) / G
+    return probs
+
+
+@pytest.mark.parametrize("J", [2, 3, 5, 8])
+@pytest.mark.parametrize("alpha", [0.0, 0.5, 1.0])
+def test_get_geometric_soft_labels_rows_sum_to_one(J, alpha):
+    result = get_geometric_soft_labels(J, alpha)
+    np.testing.assert_allclose(result.sum(axis=1), 1.0, atol=1e-12)
+
+
+@pytest.mark.parametrize("J", [2, 3, 5, 8])
+def test_get_geometric_soft_labels_alpha_one(J):
+    result = get_geometric_soft_labels(J, 1.0)
+    # The true class has no mass and the others share it, decreasing with distance.
+    np.testing.assert_allclose(np.diag(result), 0.0, atol=1e-12)
+    np.testing.assert_allclose(
+        result, get_geometric_soft_labels(J, 1 - 1e-9), atol=1e-6
+    )
+
+
+@pytest.mark.parametrize("J", [3, 5])
+def test_get_geometric_soft_labels_alpha_one_asymmetric(J):
+    alphas = [(1.0, 0.5, 0.5)] * J
+    result = get_geometric_soft_labels(J, alphas)
+    np.testing.assert_allclose(result.sum(axis=1), 1.0, atol=1e-12)
+    near_one = [(1 - 1e-9, 0.5, 0.5)] * J
+    np.testing.assert_allclose(
+        result, get_geometric_soft_labels(J, near_one), atol=1e-6
+    )
+
+
+@pytest.mark.parametrize("J", [2, 3, 5, 8])
+@pytest.mark.parametrize("alpha", [0.01, 0.1, 0.3, 0.5, 0.9, 0.999])
+def test_get_geometric_soft_labels_matches_reference(J, alpha):
+    np.testing.assert_allclose(
+        get_geometric_soft_labels(J, alpha),
+        _reference_symmetric(J, alpha),
+        atol=1e-12,
+        rtol=0,
+    )

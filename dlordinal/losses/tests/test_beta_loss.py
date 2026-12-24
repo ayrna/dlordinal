@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 import torch
 from torch.nn import CrossEntropyLoss
@@ -161,3 +162,10 @@ def test_beta_loss_custom_params_set(device, J):
     output_custom = loss_custom(input_data, target)
 
     assert output_standard.item() == output_custom.item()
+
+
+@pytest.mark.parametrize("num_classes", [np.int64(5), np.int32(5)])
+def test_beta_loss_numpy_num_classes(num_classes):
+    loss = BetaLoss(base_loss=CrossEntropyLoss(), num_classes=num_classes)
+    expected = BetaLoss(base_loss=CrossEntropyLoss(), num_classes=5)
+    assert torch.equal(loss.cls_probs, expected.cls_probs)

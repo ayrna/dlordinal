@@ -1,6 +1,8 @@
 import numpy as np
 from scipy.stats import binom
 
+from .utils import check_num_classes
+
 
 def get_binomial_soft_labels(J):
     """Get soft labels for the binomial distribution for ``J`` classes or splits
@@ -43,8 +45,7 @@ def get_binomial_soft_labels(J):
             [1.000e-04, 3.600e-03, 4.860e-02, 2.916e-01, 6.561e-01]])
     """
 
-    if J < 2 or not isinstance(J, int):
-        raise ValueError(f"{J=} must be a positive integer greater than 1")
+    J = check_num_classes(J)
 
     params = np.linspace(0.1, 0.9, J)
 

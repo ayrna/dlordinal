@@ -2,7 +2,11 @@ import math
 
 import numpy as np
 
-from .utils import get_intervals, triangular_cdf
+from .utils import check_num_classes, get_intervals, triangular_cdf
+
+# Largest alpha2 for which the tails of an intermediate class stay inside the
+# adjacent classes: d / (1 - sqrt(2 * alpha2)) <= 3 * d, with d half an interval.
+MAX_ALPHA2 = 2 / 9
 
 
 def get_triangular_soft_labels(J: int, alpha2: float = 0.01, verbose: int = 0):
@@ -69,7 +73,11 @@ def get_triangular_soft_labels(J: int, alpha2: float = 0.01, verbose: int = 0):
     J : int
         Number of classes or splits (:math:`J`).
     alpha2 : float, optional, default=0.01
-        Value of the :math:`\\alpha_2` parameter.
+        Value of the :math:`\\alpha_2` parameter. For ``J >= 3`` it must be in
+        :math:`[0, 2/9]`. Above :math:`2/9` the triangle of an intermediate class
+        reaches beyond the adjacent classes and the rows no longer describe
+        :math:`\\alpha_2` per neighbour. For ``J = 2`` any value in :math:`[0, 1]`
+        is accepted.
     verbose : int, optional, default=0
         Verbosity level.
 
@@ -78,6 +86,7 @@ def get_triangular_soft_labels(J: int, alpha2: float = 0.01, verbose: int = 0):
     ValueError
         If ``J`` is not a positive integer greater than 1.
         If ``alpha2`` is not a float between 0 and 1.
+        If ``J >= 3`` and ``alpha2`` is greater than 2/9.
 
     Returns
     -------
@@ -96,11 +105,16 @@ def get_triangular_soft_labels(J: int, alpha2: float = 0.01, verbose: int = 0):
            [0.        , 0.        , 0.        , 0.00505524, 0.99494475]])
     """
 
-    if J < 2 or not isinstance(J, int):
-        raise ValueError(f"{J=} must be a positive integer greater than 1")
+    J = check_num_classes(J)
 
     if alpha2 < 0 or alpha2 > 1:
         raise ValueError(f"{alpha2=} must be a float between 0 and 1")
+
+    if J >= 3 and alpha2 > MAX_ALPHA2:
+        raise ValueError(
+            f"{alpha2=} must be at most 2/9 for {J=} (J >= 3). Larger values "
+            "place probability mass outside the adjacent classes."
+        )
 
     if verbose >= 1:
         print(f"Computing triangular probabilities for {J=} and {alpha2=}...")
