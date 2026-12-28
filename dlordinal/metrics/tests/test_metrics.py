@@ -298,6 +298,36 @@ def test_write_metrics_dict_to_file_append_to_old_format(tmp_path):
     assert path.read_text() == "acc,gmsec,\n0.5,0.25,\n0.75,0.125,\n"
 
 
+def test_write_metrics_dict_to_file_empty_file(tmp_path):
+    path = tmp_path / "results.txt"
+    path.touch()
+    write_metrics_dict_to_file({"acc": 0.5, "gmsec": 0.25}, str(path))
+    assert path.read_text() == "acc,gmsec\n0.5,0.25\n"
+
+
+def test_write_metrics_dict_to_file_name_with_comma(tmp_path):
+    path = tmp_path / "results.txt"
+    for value in (0.5, 0.75):
+        write_metrics_dict_to_file({"f1, macro": value, "acc": 0.25}, str(path))
+    df = pd.read_csv(path)
+    assert list(df.columns) == ["f1, macro", "acc"]
+    assert df["f1, macro"].tolist() == [0.5, 0.75]
+
+
+@pytest.mark.parametrize(
+    "metric", [accuracy_off1, amae, gmes, gmsec, mes, minimum_sensitivity, mmae]
+)
+def test_empty_labels_raise_value_error(metric):
+    empty = np.array([], dtype=int)
+    with pytest.raises(ValueError, match="at least one sample"):
+        metric(empty, empty)
+
+
+def test_ranked_probability_score_empty_input():
+    with pytest.raises(ValueError, match="at least one sample"):
+        ranked_probability_score(np.array([], dtype=int), np.empty((0, 3)))
+
+
 def test_write_array_to_file():
     array = np.array([0, 1, 2])
     path_str = "test_results.json"

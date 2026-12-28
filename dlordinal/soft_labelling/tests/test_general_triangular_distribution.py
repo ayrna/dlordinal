@@ -169,3 +169,12 @@ def test_zero_error_on_one_side(left, right):
     probs = get_general_triangular_soft_labels(3, alphas)
 
     np.testing.assert_allclose(probs[1], [left, 1 - left - right, right], atol=1e-6)
+
+
+@pytest.mark.parametrize("value", [-0.1, 1.0, 1.5, np.nan])
+@pytest.mark.parametrize("index", [2, 3, 4, 5])
+def test_general_triangular_alphas_out_of_range(index, value):
+    alphas = np.array([0, 0, 0.1, 0.0, 0.0, 0.1])
+    alphas[index] = value
+    with pytest.raises(ValueError, match=re.escape("[0, 1)")):
+        get_general_triangular_soft_labels(3, alphas)
