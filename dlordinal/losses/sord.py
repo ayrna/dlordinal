@@ -73,7 +73,8 @@ class SORDLoss(nn.Module):
         self.ftype = ftype
         self.use_logits = use_logits
         self.train_targets = train_targets
-        self.weight = weight
+        # Follows the module across devices without changing its state_dict
+        self.register_buffer("weight", weight, persistent=False)
 
         if self.prox and self.ftype not in _SORD_FTYPES:
             raise ValueError(

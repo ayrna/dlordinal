@@ -303,3 +303,15 @@ def test_prox_matrices_are_non_persistent_buffers(torch_device):
     assert buffers["prox_mat"].device.type == torch_device.type
     assert buffers["norm_prox_mat"].device.type == torch_device.type
     assert "prox_mat" not in loss_fn.state_dict()
+
+
+def test_weight_is_a_non_persistent_buffer():
+    # The meta device stands in for a GPU: it shows whether .to() moves the weight
+    loss_fn = SORDLoss(
+        alpha=1.0,
+        num_classes=3,
+        train_targets=torch.tensor([0, 1, 2]),
+        weight=torch.tensor([1.0, 2.0, 3.0]),
+    ).to("meta")
+    assert loss_fn.weight.device.type == "meta"
+    assert "weight" not in loss_fn.state_dict()
