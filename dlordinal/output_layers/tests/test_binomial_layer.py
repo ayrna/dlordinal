@@ -193,3 +193,38 @@ def test_output_matches_probs_parametrisation_for_moderate_logits(num_classes):
         previous = torch.exp(Binomial(total_count=num_classes - 1, probs=p).log_prob(k))
 
     torch.testing.assert_close(probs, previous, atol=1e-6, rtol=1e-5)
+
+
+@pytest.mark.parametrize("num_classes", [2, 5, 10])
+def test_log_output_matches_log_of_probabilities(num_classes, torch_device):
+    layer = _layer_with_identity_logit(num_classes, torch.float32).to(torch_device)
+    z = torch.linspace(-4.0, 4.0, 9, device=torch_device)[:, None]
+    probs = layer(z)
+
+    layer.log_output = True
+    log_probs = layer(z)
+
+    torch.testing.assert_close(log_probs, torch.log(probs), atol=1e-5, rtol=1e-5)
+    # Already normalised, so CrossEntropyLoss sees the same log-probabilities
+    torch.testing.assert_close(
+        torch.log_softmax(log_probs, dim=1), log_probs, atol=1e-5, rtol=1e-5
+    )
+
+
+@pytest.mark.parametrize("z", [12.0, 50.0, 200.0])
+def test_log_output_is_finite_when_probabilities_underflow(z):
+    num_classes = 10
+    layer = BinomialLayer(in_features=1, num_classes=num_classes, log_output=True)
+    with torch.no_grad():
+        layer.p_layer.weight.fill_(1.0)
+        layer.p_layer.bias.zero_()
+    x = torch.tensor([[z]], requires_grad=True)
+
+    nll = torch.nn.functional.nll_loss(layer(x), torch.tensor([0]))
+    nll.backward()
+
+    # -log P(y=0) = (J - 1) * softplus(z)
+    expected = (num_classes - 1) * torch.nn.functional.softplus(torch.tensor(z))
+    assert nll.item() == pytest.approx(expected.item(), rel=1e-5)
+    expected_grad = (num_classes - 1) * torch.sigmoid(torch.tensor(z))
+    assert x.grad.item() == pytest.approx(expected_grad.item(), rel=1e-4)

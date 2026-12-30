@@ -21,6 +21,13 @@ class BinomialLayer(torch.nn.Module):
         Number of output classes. Defines the support of the binomial
         distribution (0 to num_classes - 1).
 
+    log_output : bool, default=False
+        If True, the layer returns log-probabilities instead of probabilities. They
+        are computed in log space, so they stay finite when the probabilities
+        underflow to 0. As they are normalised, they can be passed to
+        :class:`torch.nn.NLLLoss` or, as logits, to
+        :class:`torch.nn.CrossEntropyLoss`.
+
     Attributes
     ----------
     p_layer : torch.nn.Linear
@@ -28,6 +35,9 @@ class BinomialLayer(torch.nn.Module):
 
     num_classes : int
         Number of classes used to define the binomial distribution.
+
+    log_output : bool
+        Whether the layer returns log-probabilities.
 
     Example
     -------
@@ -39,9 +49,10 @@ class BinomialLayer(torch.nn.Module):
     >>> print(probs)
     """
 
-    def __init__(self, *, in_features: int, num_classes: int):
+    def __init__(self, *, in_features: int, num_classes: int, log_output: bool = False):
         super().__init__()
         self.num_classes = num_classes
+        self.log_output = log_output
         self.p_layer = torch.nn.Linear(in_features, 1)
 
     def forward(self, input: torch.Tensor) -> torch.Tensor:
@@ -56,7 +67,8 @@ class BinomialLayer(torch.nn.Module):
         Returns
         -------
         torch.Tensor, shape (batch_size, num_classes)
-            Probability distribution over classes.
+            Probability distribution over classes, or its logarithm if
+            ``log_output=True``.
         """
 
         num_classes = self.num_classes
@@ -70,6 +82,6 @@ class BinomialLayer(torch.nn.Module):
         binom = Binomial(
             total_count=num_classes - 1, logits=logit[:, None], validate_args=False
         )
-        probs = torch.exp(binom.log_prob(k))
+        log_probs = binom.log_prob(k)
 
-        return probs
+        return log_probs if self.log_output else torch.exp(log_probs)
