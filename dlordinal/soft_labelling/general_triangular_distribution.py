@@ -27,7 +27,7 @@ def get_general_triangular_params(J: int, alphas: np.ndarray, verbose: int = 0):
       of the last class. ``alphas[2 * J - 1]`` is the error on the *left* side of the
       last class.
 
-    The used :math:`\\alpha` values should be between 0 and 1.
+    The used :math:`\\alpha` values must be in the interval :math:`[0, 1)`.
 
     The parameters :math:`a`, :math:`b` and :math:`c` for class :math:`j` are computed
     as described in :footcite:t:`vargas2023gentri`.
@@ -49,6 +49,7 @@ def get_general_triangular_params(J: int, alphas: np.ndarray, verbose: int = 0):
         If the number of classes :math:`J` is less than 2.
         If the :math:`\\boldsymbol{\\alpha}` vector is not a numpy array of shape
         :math:`(2J,)`.
+        If any used :math:`\\alpha` value is not in the interval :math:`[0, 1)`.
 
     Returns
     -------
@@ -71,6 +72,12 @@ def get_general_triangular_params(J: int, alphas: np.ndarray, verbose: int = 0):
 
     if J < 2:
         raise ValueError(f"J must be greater than 1, but got {J}")
+
+    # alphas[0] and alphas[1] are not used
+    if not np.all((alphas[2:] >= 0) & (alphas[2:] < 1)):
+        raise ValueError(
+            f"alphas[2:] must be in the interval [0, 1), but got {alphas[2:]}"
+        )
 
     def abc1(J, alpha):
         a = 0

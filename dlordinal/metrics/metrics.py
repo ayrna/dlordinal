@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 from math import sqrt
@@ -93,6 +94,8 @@ def _to_label_array(y: ArrayLike) -> np.ndarray:
         raise ValueError("A label input must have at most two dimensions.")
     if y.ndim == 2:
         y = y[:, 0] if y.shape[1] == 1 else np.argmax(y, axis=1)
+    if y.size == 0:
+        raise ValueError("A label input must contain at least one sample.")
     if y.dtype == bool or np.issubdtype(y.dtype, np.unsignedinteger):
         # NumPy cannot subtract booleans, and uint8 0 - 1 wraps around to 255
         y = y.astype(np.int64)
@@ -459,6 +462,8 @@ def write_metrics_dict_to_file(
             The directory of the file will be created if it does not exist.
             If the file exists, the metrics will be appended to the file in a new row.
             The filtered keys must be equal to the header of the file.
+            An empty file is treated as a new file.
+            Names that contain a comma are quoted, as in any CSV file.
             Files written by dlordinal 2.7.0 or earlier end every line with a comma.
             Rows appended to such a file keep the trailing comma.
     filter_fn : Optional[Callable[[str, bool], bool]], default=lambda n, v: True
@@ -497,28 +502,28 @@ def write_metrics_dict_to_file(
     directory = path.parents[0]
     os.makedirs(directory, exist_ok=True)
 
-    selected = {k: v for k, v in metrics.items() if filter_fn(k, v)}
+    selected = {str(k): str(v) for k, v in metrics.items() if filter_fn(k, v)}
     keys = list(selected.keys())
-    line_end = "\n"
+    row = list(selected.values())
+    new_file = not path.is_file() or path.stat().st_size == 0
 
-    if path.is_file():
-        with open(path, "r") as f:
-            line = f.readline().rstrip("\r\n")
-        if line.endswith(","):
+    if not new_file:
+        with open(path, "r", newline="") as f:
+            header = next(csv.reader(f))
+        if len(header) > 1 and header[-1] == "":
             # dlordinal <= 2.7.0 wrote a comma after every field
-            line = line[:-1]
-            line_end = ",\n"
-        header = line.split(",") if line else []
+            header = header[:-1]
+            row.append("")
         if header != keys:
             raise ValueError(
                 f"The metric names {keys} differ from the header {header} of {path}."
             )
-    else:
-        with open(path, "w") as f:
-            f.write(",".join(keys) + "\n")
 
     with open(path, "a") as f:
-        f.write(",".join(str(v) for v in selected.values()) + line_end)
+        writer = csv.writer(f, lineterminator="\n")
+        if new_file:
+            writer.writerow(keys)
+        writer.writerow(row)
 
 
 def write_array_to_file(array: np.ndarray, path_str: str, id: str):
