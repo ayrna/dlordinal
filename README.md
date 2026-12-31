@@ -1,6 +1,16 @@
-# Welcome to `dlordinal`
+# `dlordinal`: deep ordinal classification in Python
 
-`dlordinal` is a Python library that unifies many recent deep ordinal classification methodologies available in the literature. Developed using PyTorch as underlying framework, it implements the top performing state-of-the-art deep learning techniques for ordinal classification problems. Ordinal approaches are designed to leverage the ordering information present in the target variable. Specifically, it includes loss functions, various output layers, dropout techniques, soft labelling methodologies, and other classification strategies, all of which are appropriately designed to incorporate the ordinal information. Furthermore, as the performance metrics to assess novel proposals in ordinal classification depend on the distance between target and predicted classes in the ordinal scale, suitable ordinal evaluation metrics are also included.
+`dlordinal` is an open-source Python library for **deep ordinal classification** (also known as **ordinal regression**) built on PyTorch. It is designed for problems where the classes have a natural order, such as disease severity, age groups or quality ratings, and where confusing distant classes is worse than confusing adjacent ones.
+
+It brings together many of the methodologies available in the literature in a single package:
+
+- **Loss functions**: soft labelling losses (triangular, beta, binomial, Poisson, exponential, geometric), CORN, CDW-CE, EMD, SORD, SLACE and weighted kappa.
+- **Output layers**: cumulative link model (CLM), stick-breaking, COPOC, binomial, Poisson and Gaussian uncertainty layers.
+- **Metrics**: AMAE, MMAE, ranked probability score, 1-off accuracy, GMSEC and minimum sensitivity, among others.
+- **Soft labelling, dropout and wrappers**: soft label generators, hybrid dropout, and wrappers for CORN and ordinal binary decomposition with ECOC.
+- **Benchmark datasets**: FGNet, Adience and HCI.
+
+The losses and output layers are standard PyTorch modules, so they work in any PyTorch training loop and with [`skorch`](https://github.com/skorch-dev/skorch) for a scikit-learn compatible workflow.
 
 The latest `dlordinal` release is `v2.7.0`. You can view all the changes made in the current and previous versions in the [CHANGELOG](./CHANGELOG.md).
 
@@ -11,7 +21,7 @@ The latest `dlordinal` release is `v2.7.0`. You can view all the changes made in
 
 
 ## Table of Contents
-- [Welcome to `dlordinal`](#welcome-to-dlordinal)
+- [`dlordinal`: deep ordinal classification in Python](#dlordinal-deep-ordinal-classification-in-python)
   - [Table of Contents](#table-of-contents)
   - [⚙️ Installation](#️-installation)
   - [🚀 Getting started](#-getting-started)
@@ -24,7 +34,7 @@ The latest `dlordinal` release is `v2.7.0`. You can view all the changes made in
 
 ## ⚙️ Installation
 
-`dlordinal v2.7.0` is the last version, supported from Python 3.8 to Python 3.12.
+`dlordinal v2.7.0` is the latest version. It requires Python 3.10 or later.
 
 The easiest way to install `dlordinal` is via `pip`:
 
